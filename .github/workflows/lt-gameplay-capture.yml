@@ -1,0 +1,71 @@
+name: One-time gameplay capture
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  capture:
+    if: github.repository == 'vladpatine/LAST-TARNISHED' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare graphical Godot runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth python3-pil libgl1-mesa-dri
+          bash tools/ci-godot.sh editor
+          bash tools/ci-godot.sh check
+      - name: Capture the running Act I scene
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: |
+          set -euo pipefail
+          mkdir -p docs/media
+          cat > lt_capture_ci.gd <<'SCRIPT'
+          extends SceneTree
+
+          func _initialize() -> void:
+              call_deferred("_capture")
+
+          func _capture() -> void:
+              var game := load("res://scenes/run/Run.tscn") as PackedScene
+              if game == null:
+                  quit(1)
+                  return
+              var instance := game.instantiate()
+              root.add_child(instance)
+              current_scene = instance
+              await create_timer(3.0).timeout
+              await RenderingServer.frame_post_draw
+              var shot := root.get_texture().get_image()
+              if shot == null or shot.get_width() < 900 or shot.get_height() < 500:
+                  quit(2)
+                  return
+              var rect := shot.get_used_rect()
+              if not rect.has_area():
+                  quit(3)
+                  return
+              quit(shot.save_jpg("res://docs/media/act-i-gameplay-0302.jpg", 0.93))
+          SCRIPT
+          editor="$RUNNER_TEMP/last-tarnished-godot/Godot_v4.7.2-stable_linux.x86_64"
+          XDG_DATA_HOME="$RUNNER_TEMP/lt-capture-data" xvfb-run -a -s '-screen 0 1280x720x24' "$editor" --path "$PWD" --resolution 960x540 --audio-driver Dummy --script res://lt_capture_ci.gd 2>&1 | tee "$RUNNER_TEMP/lt-capture.log"
+          test -s docs/media/act-i-gameplay-0302.jpg
+          ! grep -Eq 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/lt-capture.log"
+          python3 - <<'PY'
+          from PIL import Image, ImageStat
+          from pathlib import Path
+          p=Path('docs/media/act-i-gameplay-0302.jpg')
+          im=Image.open(p).convert('RGB')
+          assert im.width>=900 and im.height>=500 and max(ImageStat.Stat(im).stddev)>15
+          readme=Path('README.md')
+          content=readme.read_text()
+          section='## Кадр из Акта I\n\n![Игровой кадр LAST TARNISHED 0.30.2](docs/media/act-i-gameplay-0302.jpg)\n\n_Снимок запущенной версии 0.30.2 в Godot 4.7.2. Не кадр из Android Preview 0.31.0._\n\n'
+          assert '[Сборка](BUILD.md)' in content and section not in content
+          readme.write_text(content.replace('[Сборка](BUILD.md)',section+'[Сборка](BUILD.md)',1))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md docs/media/act-i-gameplay-0302.jpg
+          git commit -m 'Show a real Act I screenshot from source v0.30.2'
+          git push origin HEAD:refs/heads/main
