@@ -1,0 +1,4 @@
+# Preserve the imported 0.30.2 source bytes, including existing CRLF files.
+* -text
+.github/workflows/*.yml text eol=lf
+tools/ci-godot.sh text eol=lf

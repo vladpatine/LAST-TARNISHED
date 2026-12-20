@@ -1,0 +1,79 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_check")
+
+func require(ok: bool, step: String) -> bool:
+	if not ok:
+		push_error("FAIL: " + step)
+		quit(1)
+	return ok
+
+func kill_wave(waves: Node) -> void:
+	while waves.next_enemy < waves.wave.size():
+		waves._physics_process(5.0)
+	for enemy in get_nodes_in_group("attack_targets"):
+		enemy.take_hit(99)
+
+func _check() -> void:
+	var run = load("res://scenes/run/Run.tscn").instantiate()
+	root.add_child(run)
+	var waves = run.waves
+	run._start_wave()
+	for i in range(3):
+		if not require(waves.remaining == [4, 6, 8][i], "base wave counts"):
+			return
+		kill_wave(waves)
+		if i < 2:
+			run._choose_upgrade("damage")
+	if not require(run.chapel.visible and run.chapel_phase == run.ChapelPhase.SEEK, "only reveals after 3 waves"):
+		return
+	run._tick_chapel(0)
+	if not require(waves.remaining == 0 and not run.bell_button.visible, "no defence or spell before entering"):
+		return
+	run.player.global_position = run.chapel.global_position
+	run._tick_chapel(0)
+	if not require(waves.remaining == 3, "chapel defence spawns 3"):
+		return
+	run.player.global_position += Vector2(180, 0)
+	kill_wave(waves)
+	run._tick_chapel(0)
+	if not require(not run.chapel.held and not run.bell_button.visible, "must return to claim"):
+		return
+	run.player.health = 19
+	run.player.global_position = run.chapel.global_position
+	run._tick_chapel(0)
+	if not require(run.chapel.held and run.bell_button.visible and run.player.health == 100, "claim and heal"):
+		return
+	run._start_bell_trial()
+	if not require(waves.remaining == 4, "optional trial"):
+		return
+	waves._physics_process(4.0)
+	waves._physics_process(4.0)
+	var enemies = get_nodes_in_group("attack_targets")
+	enemies[0].global_position = run.player.global_position + Vector2(40, 0)
+	enemies[1].global_position = run.player.global_position + Vector2(250, 0)
+	var far_hp: int = enemies[1].health
+	run.inventory.set_open(true)
+	run._cast_bell()
+	if not require(enemies[0].health == 3 and run.bell_cooldown == 0, "inventory blocks cast"):
+		return
+	run.inventory.set_open(false)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_Q
+	key.pressed = true
+	run._unhandled_key_input(key)
+	if not require(enemies[0].health == 0 and enemies[1].health == far_hp and run.bell_cooldown == 8.0 and run.chapel.bell.playing, "Q casts AoE + audio"):
+		return
+	enemies[1].global_position = run.player.global_position
+	run._cast_bell()
+	if not require(enemies[1].health == far_hp, "cooldown prevents spam"):
+		return
+	kill_wave(waves)
+	if not require(run.chapel_phase == run.ChapelPhase.HELD, "trial ends, capture retained"):
+		return
+	print("PASS: forest waves 4/6/8, chapel defence, claim + heal, bell range/audio/cooldown, trial")
+	run.queue_free()
+	await process_frame
+	quit(0)
+

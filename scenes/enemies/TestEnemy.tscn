@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bjquvj3d7sciy" path="res://scripts/combat/test_enemy.gd" id="1"]
+
+[node name="TestEnemy" type="Node2D" unique_id=1520624519 groups=["attack_targets"]]
+z_index = 2
+script = ExtResource("1")
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=695409769]
