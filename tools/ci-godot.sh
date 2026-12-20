@@ -36,6 +36,11 @@ case "${1:-}" in
   check)
     logrun import.log --editor --import
     logrun smoke.log --quit-after 120 --fixed-fps 60
+    if test -r tests/audio0313_loops.gd; then
+      "$g" --headless --path "$root" --script res://tests/audio0313_loops.gd 2>&1 | tee "$temp/audio-loops.log"
+      grep -Fx 'SAFE_WAV_LOOPS=12' "$temp/audio-loops.log"
+      ! grep -Eq 'SCRIPT ERROR|Parse Error|^ERROR:' "$temp/audio-loops.log"
+    fi
     ;;
   windows)
     logrun import.log --editor --import
@@ -62,9 +67,11 @@ SETTINGS
       -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Temporary CI Debug' -noprompt
     cp export_presets.cfg "$temp/export-presets.original"
     trap 'cp "$temp/export-presets.original" "$root/export_presets.cfg"' EXIT
-    cat >> export_presets.cfg <<'PRESET'
+    # The committed project may already include an Android preset. Pick an unused index.
+    index=$(python3 -c 'import re; from pathlib import Path; n = [int(i) for i in re.findall(r"(?m)^\[preset\.(\d+)\]$", Path("export_presets.cfg").read_text())]; print(max(n, default=-1)+1)')
+    cat >> export_presets.cfg <<PRESET
 
-[preset.1]
+[preset.${index}]
 name="Android CI"
 platform="Android"
 runnable=false
@@ -73,7 +80,7 @@ include_filter="assets/fonts/*-OFL.txt"
 exclude_filter="tests/*"
 export_path=""
 
-[preset.1.options]
+[preset.${index}.options]
 gradle_build/use_gradle_build=false
 architectures/armeabi-v7a=false
 architectures/arm64-v8a=true

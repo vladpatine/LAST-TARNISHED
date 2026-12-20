@@ -105,7 +105,22 @@ func set_hit_direction(direction: Vector2) -> void:
 	if not direction.is_zero_approx():
 		death_direction = direction.normalized()
 
+func _draw() -> void:
+	if health <= 0 or has_meta(&"bell_stagger_030"): return
+	if guard_left > 0.0 or (variant == &"grave_champion" and swing_wind > 0.0):
+		var dir := guard_aim if guard_left>0 else swing_aim
+		var p := dir*10.0-Vector2(0,20)
+		var rim := PackedVector2Array([p+Vector2(-6,-6),p+Vector2(0,-9),p+Vector2(6,-6),p+Vector2(5,3),p+Vector2(0,9),p+Vector2(-5,3),p+Vector2(-6,-6)])
+		draw_colored_polygon(rim.slice(0,6),Color("#362b24"))
+		draw_polyline(rim,Color("#b59562"),1.25,true)
+		draw_line(p-Vector2(0,7),p+Vector2(0,6),Color("#776850"),1.3,true)
+		draw_circle(p,2.4,Color("#988365"))
+	elif swing_wind>0 and swing_wind<0.24:
+		var p := Vector2(facing*8,-32)-swing_aim*4
+		draw_line(p+Vector2(-2,4),p+Vector2(3,-5),Color(.97,.75,.46,.76*sin(PI*swing_wind/.24)),1.8,true)
+
 func blocks_basic_strike(attacker: Vector2, style: int) -> bool:
+	if has_meta(&"bell_stagger_030"): return false
 	var to_hitter := global_position.direction_to(attacker)
 	if style == 3:
 		return false

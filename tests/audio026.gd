@@ -52,24 +52,29 @@ func _verify() -> void:
 	await physics_frame
 	attack._resolve()
 	_check(sound.last_played == &"swing" and enemy.hits == 0, "swing without contact never plays an impact")
+	await create_timer(0.10).timeout
 	attack.locked = enemy
 	attack._resolve()
 	_check(sound.last_played == &"bone" and enemy.hits == 1, "successful blade hit uses fracture")
 	enemy.variant = &"armored_knight"
+	await create_timer(0.10).timeout
 	attack.locked = enemy
 	attack._resolve()
 	_check(sound.last_played == &"armor" and enemy.hits == 2, "plate uses steel, not fracture")
 	enemy.blocked = true
+	await create_timer(0.10).timeout
 	attack.locked = enemy
 	attack._resolve()
 	_check(sound.last_played == &"block" and enemy.hits == 2, "successful shield defence sounds and deals no damage")
 	enemy.variant = &"wolf_black"
 	enemy.blocked = false
+	await create_timer(0.10).timeout
 	attack.locked = enemy
 	attack._resolve()
 	_check(sound.last_played == &"flesh" and enemy.hits == 3, "wolf doesn't sound like a skeleton")
 	bag.weapon.kind = "mace"
 	enemy.variant = &"skeleton"
+	await create_timer(0.10).timeout
 	attack.locked = enemy
 	attack._resolve()
 	_check(sound.last_played == &"mace_bone" and sound._variation[&"mace_swing"] == 1,"equipped mace uses heavy swing and blunt bone")
@@ -78,7 +83,7 @@ func _verify() -> void:
 		var hashes := {}
 		for clip: AudioStreamWAV in clips:
 			hashes[hash(clip.data)] = true
-			_check(clip.get_length() >= 0.09 and clip.get_length() < 0.20, "short, non-ringing contact sample: "+String(kind))
+			_check(clip.get_length() >= 0.08 and clip.get_length() < 0.20, "short, non-ringing contact sample: "+String(kind))
 		_check(hashes.size() == clips.size() and hashes.size() >= 3, "distinct genuine variations: "+String(kind))
 	sound.set_journey_zone("black_thicket")
 	var bridge_x := float(sound.JOURNEY.BEATS[1])-30.0

@@ -22,7 +22,7 @@ var masks: Array[Rect2] = []
 var edge_material := ShaderMaterial.new()
 
 func _ready() -> void:
-	edge_material.shader = CUT_EDGE
+	if not preload("res://scripts/mobile0311.gd").enabled(): edge_material.shader = CUT_EDGE
 	if kind == &"gate":
 		_gatehouse()
 	else:
@@ -89,7 +89,7 @@ func _anchored(tex: Texture2D, foot: Vector2, width: float, layer: int, dye: Col
 	var h := width * float(tex.get_height()) / float(tex.get_width())
 	var sprite := _object(tex,foot+Vector2(0,-h*.34),width,layer)
 	sprite.modulate = dye
-	sprite.material = edge_material
+	if edge_material.shader != null: sprite.material = edge_material
 	sprite.flip_h = flip
 	return sprite
 

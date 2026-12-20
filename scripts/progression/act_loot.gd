@@ -158,6 +158,9 @@ func _equip_changed(_equipped: bool) -> void:
 	run.attack.attack_range += float(now.get("reach", 0.0)) - float(weapon_rule.get("reach", 0.0))
 	run.attack.attack_interval *= float(now.get("tempo", 1.0)) / float(weapon_rule.get("tempo", 1.0))
 	var changed := str(now.get("id","")) != str(weapon_rule.get("id",""))
+	if changed:
+		run.attack.cancel_pending()
+	run.attack.mace = now.get("kind","") == "mace"
 	weapon_rule = now
 	_sync_gear()
 	_relic_until = -1.0
@@ -367,7 +370,7 @@ func try_pickup() -> bool:
 	var sound_point: Vector2 = run.player.global_position if not at.has(id) else at[id]
 	get_tree().call_group("act_acoustics","loot_picked","grave_trophy" if item == "bell_metal" else item,sound_point)
 	_alt_canvas.queue_redraw()
-	run.enemy_label.text = "ВОССТАНОВЛЕНО %d ЗДОРОВЬЯ" % healed if healed > 0 else ("ОЧКО ХАОСА +1" if item == ITEMS.CHAOS else "В СУМКЕ • [I] ЭКИПИРОВАТЬ" if ITEMS.item_slot(item) != "" else "ПРЕДМЕТ ПОДОБРАН")
+	run.enemy_label.text = "ВОССТАНОВЛЕНО %d ЗДОРОВЬЯ" % healed if healed > 0 else ("ОЧКО ХАОСА +1" if item == ITEMS.CHAOS else ("СНАРЯЖЕНИЕ В СУМКЕ" if OS.has_feature("mobile") else "В СУМКЕ • [I] ЭКИПИРОВАТЬ") if ITEMS.item_slot(item) != "" else "ПРЕДМЕТ ПОДОБРАН")
 	return true
 
 func trophy_summary() -> String:
@@ -549,7 +552,7 @@ func _fill_trade(notice: String = "") -> void:
 			continue
 		var label := ("Подтвердить продажу: " if i == confirm_slot else "Продать: ") + str(item.label) + "  +%d" % item.value
 		_trade_button(label, _sell_valuable.bind(i))
-	_trade_button("Закрыть [Esc]", close_trade).grab_focus()
+	_trade_button("Закрыть" if OS.has_feature("mobile") else "Закрыть [Esc]", close_trade).grab_focus()
 
 func _trade_scrap() -> void:
 	if not trade_open:

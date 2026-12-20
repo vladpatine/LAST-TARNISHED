@@ -52,7 +52,7 @@ const LAYERS := {
 	&"fire": preload("res://assets/audio/act1/fire.wav")
 }
 const EFFECT_GAIN := {
-	&"swing": -23.0, &"mace_swing": -23.0, &"bone": -15.5, &"mace_bone": -14.8, &"flesh": -15.8, &"armor": -15.6, &"block": -16.5, &"hurt": -15.0,
+	&"swing": -23.0, &"mace_swing": -23.0, &"bone": -17.5, &"mace_bone": -17.0, &"flesh": -17.4, &"armor": -17.2, &"block": -17.8, &"hurt": -15.0,
 	&"leaf": -19.0, &"mud": -17.0, &"stone": -18.0, &"loot": -15.0, &"loot_rare": -10.0,
 	&"boss_sector": -7.5, &"boss_radial": -7.0, &"boss_summon": -6.0, &"boss_fire": -7.5, &"boss_raise": -8.5, &"boss_strike": -8.0,
 	&"bell": -8.0, &"dash": -13.0, &"gate": -14.0, &"victory": -12.0
@@ -132,18 +132,23 @@ func _ready() -> void:
 		_apply_level(i)
 	for id in LAYERS:
 		var stem := AudioStreamPlayer.new()
-		var wav: AudioStreamWAV = LAYERS[id].duplicate() as AudioStreamWAV
-		var frames := roundi(wav.get_length() * float(wav.mix_rate))
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = frames
+		var wav := (LAYERS[id] as AudioStreamWAV).duplicate() as AudioStreamWAV
+		# Godot 4.7.2 treats loop_end as an inclusive frame index.
+		# Use PCM byte length, not a duration rounded back to frames.
+		var bytes_per_sample := 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
+		var bytes_per_frame := bytes_per_sample * (2 if wav.stereo else 1)
+		var frames := wav.data.size() / bytes_per_frame
+		wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		if (wav.format == AudioStreamWAV.FORMAT_8_BITS or wav.format == AudioStreamWAV.FORMAT_16_BITS) and frames > 1:
+			wav.loop_begin = 0
+			wav.loop_end = frames - 1
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		stem.stream = wav
 		stem.bus = &"ActMusic" if String(id).begins_with("score_") else &"ActAmbience"
 		stem.volume_db = QUIET
 		_layers[id] = stem
 		_gains[id] = QUIET
 		add_child(stem)
-		stem.play()
 	_music = _layers[&"score_black_thicket"]
 	# First four shared slots for weapon/loot, next three for footsteps,
 	# last three dedicated to boss warnings so melee cannot steal them.
@@ -282,8 +287,8 @@ func _update_journey_mix() -> void:
 		_gains[StringName("field_"+id)] = QUIET
 	var score_levels := {"camp":-24.0,"black_thicket":-21.0,"flooded_chapel":-15.0,"ash_road":-19.0,"grave_court":-19.0}
 	var field_levels := {"camp":-33.0,"black_thicket":-34.0,"flooded_chapel":-35.0,"ash_road":-34.0,"grave_court":-38.0}
-	_gains[StringName("score_"+zone)] = QUIET if _cleared else (-12.0 if _journey_boss or _encounter == "boss" else float(score_levels[zone]))
-	_gains[StringName("field_"+zone)] = float(field_levels[zone]) - (6.0 if _cleared else 0.0)
+	_gains[StringName("score_"+zone)] = QUIET if _cleared else (-12.0 if _journey_boss or _encounter == "boss" else float(score_levels[zone]) + (1.5 if _encounter != "" else -1.0))
+	_gains[StringName("field_"+zone)] = float(field_levels[zone]) - (6.0 if _cleared else (3.0 if _encounter != "" else 0.0))
 	var interior := float(_interior_amount.call(_at)) if _interior_amount.is_valid() else (1.0 if zone == "flooded_chapel" else 0.0)
 	var stream_distance := absf(_at.x-(JOURNEY.BEATS[1]-30.0))
 	var stream_gain := lerpf(-33.0, QUIET, smoothstep(42.0,355.0,stream_distance))
@@ -300,6 +305,15 @@ func _process(delta: float) -> void:
 	# Gain changes are smoothed in linear amplitude, not logarithmic units.
 	for id in _layers:
 		var stem: AudioStreamPlayer = _layers[id]
+		# Do not decode silent zones. Stop only once the crossfade has finished.
+		if float(_gains[id]) <= QUIET:
+			if not stem.playing: continue
+			if stem.volume_db < -66.0:
+				stem.stop()
+				stem.volume_db = QUIET
+				continue
+		elif not stem.playing:
+			stem.play()
 		var duck_db := _duck_mix * (3.0 if stem.bus == &"ActMusic" else 4.5)
 		var dst := db_to_linear(float(_gains[id]) - duck_db)
 		var gain := lerpf(db_to_linear(stem.volume_db), dst, 1.0 - exp(-delta * (11.0 if _duck_mix > 0.35 else 3.7)))
@@ -544,6 +558,8 @@ func _spatial(voice: AudioStreamPlayer2D, key: String, count: int, point: Vector
 		clip = wood_options[pick % wood_options.size()]
 	if clip == null:
 		return
+	# Retire the previous spatial clip before changing its bus and sample.
+	if voice.playing: voice.stop()
 	voice.global_position = point
 	voice.bus = ROOM_BUS if indoors else (FAR_BUS if _at.distance_to(point) >= 155.0 else &"ActEffects")
 	voice.stream = clip

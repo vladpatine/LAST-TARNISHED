@@ -54,6 +54,12 @@ func _physics_process(dt: float) -> void:
 			effects.remove_at(i)
 	for i in range(glows.size()-1,-1,-1):
 		glows[i].age += dt
+		var marked = glows[i].foe
+		if is_instance_valid(marked) and glows[i].kind == 1 and marked.has_meta(DAMAGE_MARK):
+			if glows[i].age >= 3.0:
+				marked.remove_meta(DAMAGE_MARK)
+			else:
+				marked.set_meta(DAMAGE_MARK,3.0-glows[i].age)
 		if glows[i].age >= (3.0 if glows[i].kind == 1 else 0.22) or not is_instance_valid(glows[i].foe):
 			glows.remove_at(i)
 	queue_redraw()
@@ -75,7 +81,7 @@ func _expand(fx: Dictionary, radius: float) -> void:
 		BellStagger.apply(foe)
 		if chip > 0:
 			foe.take_hit(chip)
-		foe.set_meta(DAMAGE_MARK,Time.get_ticks_msec()+3000)
+		foe.set_meta(DAMAGE_MARK,3.0)
 		_mark(foe,1)
 
 func _mark(foe: Node2D, kind: int) -> void:
@@ -86,7 +92,33 @@ func _wall(at: Vector2, end: Vector2) -> bool:
 	if at.distance_squared_to(end) < 1.0: return false
 	return not get_world_2d().direct_space_state.intersect_ray(PhysicsRayQueryParameters2D.create(at,end,WALL_LAYER)).is_empty()
 
+var preview := PackedVector2Array()
+var obstructed := false
+
+func aim_step(hero: CharacterBody2D, direction: Vector2) -> void:
+	var travel: Vector2 = direction * (107.0 + hero.equipped_stride)
+	var hit := hero.move_and_collide(travel,true)
+	obstructed = hit != null
+	var end: Vector2 = hero.global_position + (hit.get_travel() if hit else travel)
+	preview = PackedVector2Array([to_local(hero.global_position),to_local(end)])
+	queue_redraw()
+
+func clear_step() -> void:
+	preview.clear()
+	queue_redraw()
+
 func _draw() -> void:
+	if preview.size() == 2:
+		var ink := Color("#e5a06e") if obstructed else Color("#adcdd1")
+		var a := preview[0]
+		var b := preview[1]
+		var axis := a.direction_to(b)
+		var cross := axis.orthogonal()*5.0
+		if a.distance_to(b) > 14.0:
+			draw_dashed_line(a+axis*12.0,b,Color(ink,0.72),1.6,5.0)
+			draw_polyline(PackedVector2Array([b-axis*8.0+cross,b,b-axis*8.0-cross]),ink,2.0,true)
+		if obstructed:
+			draw_line(b-cross,b+cross,ink,3.0,true)
 	var reduce := runs.get_meta("reduce_flashes",false) as bool if is_instance_valid(runs) else false
 	var gain := 0.54 if reduce else 1.0
 	for fx: Dictionary in effects:
@@ -197,3 +229,4 @@ func _make_dash_sound() -> AudioStreamWAV:
 	stream.mix_rate = rate
 	stream.data = pcm
 	return stream
+

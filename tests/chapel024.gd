@@ -19,14 +19,14 @@ func _go() -> void:
 	_check(chapel.surface_at(center+Vector2(350,0)) == &"","surface zone leaked")
 	_check(chapel.walk_multiplier(center) < 1.0, "water should reduce the step")
 	_check(chapel.interior_amount(center) >= 0.99 and chapel.interior_amount(center+Vector2(165,0)) == 0,"interior acoustic range")
-	_check(chapel.capture_point().distance_to(center) < 54.0,"capture target must be accessible from center")
+	_check(chapel.capture_point().distance_to(run.J.chapel_entry()) < 30.0,"capture target close to open south court")
 	var state: PhysicsDirectSpaceState2D = chapel.get_world_2d().direct_space_state
-	for px in [Vector2(0,0),Vector2(40,0),Vector2(-129,-13),Vector2(0,52),Vector2(3,-39)]:
+	for px in [Vector2(-10,86),Vector2(-10,107),Vector2(-40,113),Vector2(0,52),Vector2(35,104)]:
 		var query := PhysicsPointQueryParameters2D.new()
 		query.position = center + px
 		query.collision_mask = 2
 		_check(state.intersect_point(query).is_empty(),"walkable/open geometry blocked at "+str(px))
-	for px in [Vector2(101,-25),Vector2(-71,46),Vector2(74,53),Vector2(-73,-40),Vector2(68,-48),Vector2(0,-56)]:
+	for px in [Vector2(0,0),Vector2(40,0),Vector2(-129,-13),Vector2(3,-39),Vector2(101,-25),Vector2(-10,65),Vector2(74,53),Vector2(-73,-40),Vector2(68,-48),Vector2(0,-56)]:
 		var query := PhysicsPointQueryParameters2D.new()
 		query.position = center + px
 		query.collision_mask = 2
@@ -42,7 +42,7 @@ func _go() -> void:
 	chapel.ring(center)
 	_check(chapel.bell.playing,"Q still plays normal act bell")
 	if bad == 0:
-		print("PASS 0.24 CHAPEL: approach, aisle, loot center, 4 pillars, altar, depth collider, terrain, acoustic bounds, capture chain and strike")
+		print("PASS 0.24 CHAPEL: courtyard, sealed foundation, altar approach, altar, depth collider, terrain, acoustic bounds, capture chain and strike")
 	run.queue_free()
 	await process_frame
 	await process_frame

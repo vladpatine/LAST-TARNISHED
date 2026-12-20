@@ -31,7 +31,10 @@ var held := false:
 	set(value):
 		held = value
 		if is_instance_valid(water):
-			water.material.set_shader_parameter("sanctified", 1.0 if held else 0.0)
+			if water.material is ShaderMaterial:
+				water.material.set_shader_parameter("sanctified", 1.0 if held else 0.0)
+			else:
+				water.modulate = Color(1.28,1.13,1.0) if held else Color.WHITE
 		if is_instance_valid(lighting):
 			lighting.queue_redraw()
 var pulse_time := 0.0
@@ -62,11 +65,18 @@ func _ready() -> void:
 	water = Polygon2D.new()
 	water_outline = _round_shore(PackedVector2Array(WATER))
 	water.polygon = water_outline
-	var paint := ShaderMaterial.new()
-	paint.shader = WATER_SHADER
-	paint.set_shader_parameter("stone_reflection", FACADE)
-	paint.set_shader_parameter("sanctified", 1.0 if held else 0.0)
-	water.material = paint
+	if preload("res://scripts/mobile0311.gd").enabled():
+		water.texture = preload("res://assets/art/world026/pool_mobile.png")
+		var uv := PackedVector2Array()
+		for vertex in water_outline:
+			uv.append(vertex+water.texture.get_size()*0.5)
+		water.uv = uv
+	else:
+		var paint := ShaderMaterial.new()
+		paint.shader = WATER_SHADER
+		paint.set_shader_parameter("stone_reflection", FACADE)
+		paint.set_shader_parameter("sanctified", 1.0 if held else 0.0)
+		water.material = paint
 	add_child(water)
 	details = Node2D.new()
 	details.draw.connect(_paint_water_edges)

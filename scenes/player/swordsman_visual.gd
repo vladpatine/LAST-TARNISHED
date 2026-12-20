@@ -27,7 +27,13 @@ const FALL: = [
 const DEATH_POSES: = [[0, 1, 2, 4], [0, 3, 3], [0, 2, 4], [0, 1, 1, 4]]
 const DEATH_DURATIONS: = [0.83, 0.69, 0.72, 1.05]
 const SWING_DURATIONS: = [0.24, 0.29, 0.38, 0.34]
-const CONTACT_TIMES := [0.12, 0.10, 0.16, 0.22]
+const ATTACK := preload("res://scripts/combat/player_auto_attack.gd")
+
+func _contact_time() -> float:
+	return ATTACK.MACE_TIMINGS[swing] if _weapon_kind == 1 else ATTACK.TIMINGS[swing]
+
+func _swing_duration() -> float:
+	return SWING_DURATIONS[swing] + (0.13 if _weapon_kind == 1 else 0.0)
 const ZONES := [0.79, 0.64, 0.56, 0.44]
 const TRAIL_COLORS: = [Color("#cabda3"), Color("#9ea7b0"), Color("#9f5949"), Color("#b68a60")]
 
@@ -58,7 +64,7 @@ var _hit_blocked := false
 var _hit_weight := 0.0
 var _heal_time := 0.0
 var _contact_axis := Vector2.ZERO
-var _contact_length := 1.0
+
 var _weapon: Node2D
 var _weapon_kind := 0
 var _weapon_rarity := 0
@@ -126,7 +132,6 @@ func update_motion(actual: Vector2, delta: float) -> void :
 		swing_time = maxf(0.0, swing_time - delta)
 		if swing_time <= 0.0:
 			_contact_axis = Vector2.ZERO
-			_contact_length = 1.0
 	if moving and swing_time <= 0.0:
 		var angle_error := facing.angle_to(actual)
 		var turn_rate := 18.5 if absf(angle_error) > 1.7 else 13.5
@@ -183,10 +188,9 @@ func show_strike(direction: Vector2, style: int, reach: float) -> void :
 	if direction.length_squared() > 0.001:
 		facing = direction.normalized()
 	_contact_axis = Vector2.ZERO
-	_contact_length = 1.0
 	swing = clampi(style, 0, 3)
 	attack_reach = reach
-	swing_time = SWING_DURATIONS[swing]
+	swing_time = _swing_duration()
 	_update_figure()
 	queue_redraw()
 
@@ -207,12 +211,11 @@ func confirm_contact(point: Vector2, heading: Vector2, blocked: bool, weight: fl
 	_hit_time = 0.23 if blocked else 0.27
 	if swing_time > 0.0:
 		# Put the edge on the exact contact pose, then decay into follow-through.
-		swing_time = SWING_DURATIONS[swing] - CONTACT_TIMES[swing]
+		swing_time = _swing_duration() - _contact_time()
 		hit_hold = 0.029 if blocked else (0.062 if weight>0.7 else 0.047)
 		var local := to_local(point)
 		var hilt := Vector2(heading.x*9,-17+heading.y*8)
 		_contact_axis = (local-hilt).normalized()
-		_contact_length = clampf(hilt.distance_to(local)/23.8,1.05,2.05)
 		facing = heading
 		_update_figure()
 	queue_redraw()
@@ -305,15 +308,18 @@ func _update_figure() -> void :
 	_pose.self_modulate.a = 1.0
 	var side_sign := -1.0 if _mirrored else 1.0
 	if has_sword and swing_time > 0.0:
-		var t := 1.0 - swing_time / float(SWING_DURATIONS[swing])
-		var contact := float(CONTACT_TIMES[swing]) / float(SWING_DURATIONS[swing])
+		var t := 1.0 - swing_time / _swing_duration()
+		var contact := float(_contact_time()) / _swing_duration()
 		var eased := 0.36*smoothstep(0.,contact,t) + 0.64*smoothstep(contact,1.0,t)
 		var attack_from: float = [-1.47,1.42,-0.19,-1.98][swing]
 		var attack_to: float = [1.09,-1.03,0.25,1.42][swing]
 		var carry := facing.rotated(lerpf(attack_from,attack_to,eased))
+		if _weapon_kind == 1:
+			var lift := smoothstep(0.0,contact,t)
+			carry = facing.rotated(lerpf(-1.92,0.0,lift) + 1.12*smoothstep(contact,1.0,t))
 		if _contact_axis != Vector2.ZERO:
 			carry = carry.lerp(_contact_axis,1.0-smoothstep(contact,0.84,t)).normalized()
-		var lunge := facing * sin(t*PI)*(8.0 if swing == 1 else 4.0)
+		var lunge := facing * (10.0 if _weapon_kind == 1 else 8.0) * smoothstep(0.0,contact,t) * (1.0-smoothstep(contact,1.0,t))
 		var attack_frame := 1 if t < contact else 5 if t < 0.84 else 0
 		var key := draw_view*17+attack_frame
 		if not _motion_atlas.has(key):
@@ -333,6 +339,9 @@ func _update_figure() -> void :
 		var reach := sin(PI*clampf(t/maxf(contact,0.1)*0.53,0.0,1.0))
 		var arm_axis := (Vector2(0,0.56) + carry*(0.64 + reach*0.4)).normalized()
 		var grip := shoulder + arm_axis * (12.0 + reach*3.3)
+		if _contact_axis != Vector2.ZERO:
+			var toward := to_local(_hit_point) - shoulder
+			grip = grip.lerp(shoulder + toward.normalized()*clampf(toward.length()-26.0,8.0,20.0),1.0-smoothstep(contact,0.86,t))
 		var behind := draw_view in [2, 4] and carry.y < -0.19
 		_place_weapon(grip,carry,behind)
 		if _contact_axis != Vector2.ZERO:
@@ -340,7 +349,6 @@ func _update_figure() -> void :
 			var edge := to_local(_hit_point)-grip
 			if edge.length_squared() > 9.0:
 				_weapon.rotation = lerp_angle(_weapon.rotation,edge.angle(),align)
-				_weapon.scale.x = lerpf(1.0,clampf(edge.length()/(24.0 if _weapon_kind == 0 else 20.0),1.0,2.46),align)
 
 		_hand_from = shoulder
 		_hand_target = grip
@@ -402,7 +410,7 @@ func _draw_forearm() -> void:
 
 func _place_weapon(grip: Vector2, blade: Vector2, behind: bool) -> void:
 	_weapon.rotation = blade.angle()
-	_weapon.scale = Vector2.ONE
+	_weapon.scale = Vector2(1.32,1.0)
 	_weapon.position = grip
 	_weapon.z_index = -1 if behind else 5
 	_weapon.show()
