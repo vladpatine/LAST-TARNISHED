@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="LAST TARNISHED 0.31.3 Audio QA"
-config/version="0.31.3"
+config/name="LAST TARNISHED 0.31.4 QA"
+config/version="0.31.4"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="LAST TARNISHED/Audio QA 0.31.3"
 run/main_scene="res://scenes/run/Run.tscn"

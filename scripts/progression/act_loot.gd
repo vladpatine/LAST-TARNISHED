@@ -403,7 +403,7 @@ func _process(delta: float) -> void:
 
 func _draw_ground_shadow(point: Vector2) -> void:
 	draw_set_transform(point,0.0,Vector2(1.0,0.37))
-	draw_circle(Vector2.ZERO,17.5,Color(0.025,0.024,0.027,0.66))
+	draw_circle(Vector2.ZERO,22.0,Color(0.025,0.024,0.027,0.85))
 	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
@@ -436,17 +436,28 @@ func _draw() -> void:
 		var extent := Vector2.ONE*half*2.0
 		var bounds := Rect2(anchor-extent*0.5,extent)
 		var intensity := 0.84 if id == _nearest else (0.50 if rarity == 0 else (0.49+0.17*sin(_elapsed*4.0) if rarity == 1 else 0.76))
+		var selected := id == _nearest
+		var ground_mark := point + Vector2(0,9)
+		draw_set_transform(point,0.0,Vector2(1.0,0.39))
+		draw_arc(Vector2.ZERO,21.0,0.0,TAU,24,Color("#0b0908"),4.0,true)
+		draw_arc(Vector2.ZERO,21.0,0.08,TAU-0.08,24,Color(ink,0.86 if selected else 0.52),2.0,true)
+		draw_set_transform(Vector2.ZERO)
 		if art != null:
 			for offset in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-				draw_texture_rect(art,Rect2(bounds.position+offset*1.6,bounds.size),false,Color(ink,intensity*0.72))
+				draw_texture_rect(art,Rect2(bounds.position+offset*2.0,bounds.size),false,Color(0.040,0.029,0.023,0.99))
 			draw_texture_rect(art,bounds,false)
-		if rarity >= 1:
-			draw_arc(point,17.5,0.20,PI-0.20,17,Color(ink,intensity),1.4,true)
-			draw_circle(point + Vector2(0,7),2.1,Color(ink,intensity))
-		if rarity >= 2:
-			draw_arc(point,21.0,0.21,PI-0.21,17,Color(ink,0.74),1.2,true)
-			draw_line(point+Vector2(0,-29),point+Vector2(0,-43),Color(ink,0.66),1.3,true)
-			draw_line(point+Vector2(-5,-36),point+Vector2(5,-36),Color(ink,0.66),1.3,true)
+		# Shape coding remains visible without relying on rarity color or the Alt key.
+		var tier := rarity + 1
+		for i in range(tier):
+			var k := ground_mark + Vector2((float(i)-float(tier-1)*.5)*5.0,0)
+			draw_circle(k,2.7,Color("#110e0c"),true,-1.0,true)
+			draw_line(k+Vector2(-1.0,1.0),k+Vector2(1.0,-1.0),Color(ink,0.90),1.4,true)
+		if selected or rarity >= 2:
+			var marker := point + Vector2(0,-(49.0 if item.weapon else 39.0))
+			var diamond := PackedVector2Array([marker+Vector2(0,-6),marker+Vector2(5,0),marker+Vector2(0,5),marker+Vector2(-5,0)])
+			draw_colored_polygon(diamond,Color("#151010"))
+			draw_polyline(PackedVector2Array([diamond[0],diamond[1],diamond[2],diamond[3],diamond[0]]),Color(ink,maxf(intensity,0.79)),1.35,true)
+			draw_circle(marker,1.55,ink,true,-1.0,true)
 
 func _land_sound(item: String, point: Vector2) -> void:
 	if is_inside_tree():
@@ -458,7 +469,7 @@ func _draw_alt() -> void:
 	var occupied: Array[Rect2] = []
 	for id: String in _alt_entries():
 		var item := ITEMS.materialize(_item_at(id))
-		var mark: String = ITEMS.MARKS[item.rarity]
+		var mark: String = ["I","II","III","IV","V"][item.rarity]
 		var label := mark + " " + str(item.label)
 		var category := ITEMS.category(_item_at(id)) + "  •  " + str(ITEMS.TIERS[item.rarity]).to_upper()
 		var ink: Color = ITEMS.COLORS[item.rarity]

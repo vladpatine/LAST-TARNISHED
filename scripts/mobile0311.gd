@@ -78,7 +78,7 @@ func _record(event: String) -> void:
 		f.close()
 
 func show_report() -> void:
-	message.text = "LAST TARNISHED   /   0.31.3 Audio QA\n%s · %s %s · %s\n%s\n\nПрошлый запуск\n%s\n\nСейчас\n%s\n\nСистема · нет сведений о завершении" % [OS.get_model_name(),OS.get_name(),OS.get_version(),Engine.get_architecture_name(),RenderingServer.get_video_adapter_name(),previous if previous!="" else "Нет записи", current if current!="" else "Стартовое меню"]
+	message.text = "LAST TARNISHED   /   0.31.4 QA\n%s · %s %s · %s\n%s\n\nПрошлый запуск\n%s\n\nСейчас\n%s\n\nСистема · нет сведений о завершении" % [OS.get_model_name(),OS.get_name(),OS.get_version(),Engine.get_architecture_name(),RenderingServer.get_video_adapter_name(),previous if previous!="" else "Нет записи", current if current!="" else "Стартовое меню"]
 	report.show()
 	if OS.get_name()=="Android" and int(OS.get_version().get_slice(".",0))>=11 and Engine.has_singleton("AndroidRuntime"):
 		_read_exit.call_deferred()

@@ -69,6 +69,14 @@ SETTINGS
     trap 'cp "$temp/export-presets.original" "$root/export_presets.cfg"' EXIT
     # The committed project may already include an Android preset. Pick an unused index.
     index=$(python3 -c 'import re; from pathlib import Path; n = [int(i) for i in re.findall(r"(?m)^\[preset\.(\d+)\]$", Path("export_presets.cfg").read_text())]; print(max(n, default=-1)+1)')
+    arm64=true
+    x64=false
+    package_id=com.lasttarnished.cidebug
+    if [[ ${LT_ANDROID_CI_ABI:-arm64-v8a} == x86_64 ]]; then
+      arm64=false
+      x64=true
+      package_id=com.lasttarnished.ciemu
+    fi
     cat >> export_presets.cfg <<PRESET
 
 [preset.${index}]
@@ -83,10 +91,10 @@ export_path=""
 [preset.${index}.options]
 gradle_build/use_gradle_build=false
 architectures/armeabi-v7a=false
-architectures/arm64-v8a=true
+architectures/arm64-v8a=${arm64}
 architectures/x86=false
-architectures/x86_64=false
-package/unique_name="com.lasttarnished.cidebug"
+architectures/x86_64=${x64}
+package/unique_name="${package_id}"
 package/name="LAST TARNISHED CI Debug"
 package/signed=true
 version/code=1

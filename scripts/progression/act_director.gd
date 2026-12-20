@@ -386,7 +386,8 @@ func _start_boss() -> void:
 	boss_node.summon_requested.connect(_summon_from_boss)
 	waves.add_child(boss_node)
 	boss_node.modulate.a = 0.12
-	boss_node.create_tween().tween_property(boss_node,"modulate:a",1.0,0.64)
+	var reveal := boss_node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	reveal.tween_property(boss_node,"modulate:a",1.0,0.81)
 	boss_node._scatter(boss_node.global_position,Vector2.UP,24,Color("#bea378"))
 	if player.global_position.distance_to(center) > 223.0:
 		player.global_position = center+(player.global_position-center).limit_length(223.0)

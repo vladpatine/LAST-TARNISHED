@@ -208,11 +208,11 @@ func confirm_contact(point: Vector2, heading: Vector2, blocked: bool, weight: fl
 	_hit_direction = heading
 	_hit_blocked = blocked
 	_hit_weight = weight
-	_hit_time = 0.23 if blocked else 0.27
+	_hit_time = 0.20 if blocked else 0.30
 	if swing_time > 0.0:
 		# Put the edge on the exact contact pose, then decay into follow-through.
 		swing_time = _swing_duration() - _contact_time()
-		hit_hold = 0.029 if blocked else (0.062 if weight>0.7 else 0.047)
+		hit_hold = 0.043 if blocked else lerpf(0.049, 0.086, weight)
 		var local := to_local(point)
 		var hilt := Vector2(heading.x*9,-17+heading.y*8)
 		_contact_axis = (local-hilt).normalized()
@@ -480,19 +480,25 @@ func _place_outfit(offset: Vector2, surge: float) -> void:
 func _draw() -> void :
 	if _hit_time > 0.0:
 		var origin := to_local(_hit_point)
-		var t := clampf(_hit_time/(0.23 if _hit_blocked else 0.27),0.0,1.0)
+		var t := clampf(_hit_time/(0.20 if _hit_blocked else 0.30),0.0,1.0)
 		var quiet := bool(get_parent().get_meta("reduce_flashes",false))
-		var dust := Color("#ecc084") if _hit_blocked else Color("#d3bd9b")
-		var shadow := Color("#75594d") if _hit_blocked else Color("#928476")
-		var count := 5 if quiet else (8 if _hit_weight > 0.6 else 6)
+		var dust := Color("#e5c07c") if _hit_blocked else Color("#e7d2ac")
+		var shadow := Color("#91704f") if _hit_blocked else Color("#796655")
+		var count := 4 if quiet else (10 if _hit_weight > 0.68 else 7)
+		var edge := _hit_direction.orthogonal()
+		var break_out := 1.0-pow(t,2.0)
 		for i in range(count):
-			var ray := _hit_direction.rotated((i-count*.5)*.34)
-			var spread := 5.5+float((i*17)%8) + _hit_weight*4
-			var scatter := origin + ray*spread*(1.0-t) + Vector2(0,-4*(1.0-t*t))
-			draw_line(scatter,scatter+ray*(1.8+3.4*t),Color(dust,t*.78),1.25 if i%2==0 else .84,true)
-			draw_circle(scatter+Vector2(-2,3),1.4+1.2*(1-t),Color(shadow,.21*t),true,-1.0,true)
-		if t>.72 and not quiet:
-			draw_line(origin-Vector2(3,0),origin+Vector2(3,-1.5),Color(dust,.60*t),1.3,true)
+			var turn := (float(i)/float(maxi(1,count-1))-.5) * (1.95 if _hit_blocked else 1.25)
+			var ray := _hit_direction.rotated(turn)
+			var speed := 11.0+float((i*17)%11)+_hit_weight*16.0
+			var scatter := origin + ray*speed*break_out + Vector2(0,7.2*break_out*break_out-7.0*break_out)
+			draw_line(scatter,scatter+ray*(2.0+5.0*t),Color(dust,t*(0.52 if quiet else 0.90)),1.6 if i%2==0 else 0.9,true)
+			draw_circle(scatter+Vector2(-2,3),1.4+1.5*(1-t),Color(shadow,.26*t),true,-1.0,true)
+		if t > 0.67 and not quiet:
+			var crack := 7.0+_hit_weight*5.0
+			draw_line(origin-edge*crack,origin+edge*crack,Color(dust,0.68*t),1.45,true)
+			if _hit_blocked:
+				draw_line(origin-_hit_direction*3.0,origin+_hit_direction*5.5,Color("#f6de9c",.69*t),1.4,true)
 	if _heal_time > 0.0:
 		var k := _heal_time/.65
 		for i in range(7):

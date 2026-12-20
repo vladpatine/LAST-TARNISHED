@@ -85,7 +85,14 @@ func _light() -> void:
 		_halo(p,Vector2(39,42)*k,Color(1.0,0.48,0.13,0.44*flicker))
 		_halo(p,Vector2(10,15)*k,Color(1,0.78,0.39,0.79*flicker))
 	if run.act.chapel: _halo(J.chapel_entry(),Vector2(128,88),Color(0.92,0.72,0.35,0.22))
-	if relief>0.0: _halo(J.site(&"boss"),Vector2(480,325),Color(0.93,0.78,0.5,0.19*relief))
+	var court := J.site(&"boss")
+	if focus.distance_squared_to(court) < 820.0 * 820.0:
+		# A constant color key, not a combat telegraph or a flashing effect.
+		var lit := 0.10 if run.encounter == "boss" else 0.053
+		_halo(court+Vector2(0,-112),Vector2(222,125),Color(.89,.54,.28,lit*(1.0-relief)))
+		_halo(court+Vector2(-178,67),Vector2(110,73),Color(.79,.47,.21,lit*.47*(1.0-relief)))
+		_halo(court+Vector2(176,69),Vector2(110,73),Color(.79,.47,.21,lit*.47*(1.0-relief)))
+	if relief>0.0: _halo(court,Vector2(480,325),Color(0.93,0.78,0.5,0.19*relief))
 	# Broad pools of moonlight, broken up by drifting canopy shadows.
 	for i in range(floori(focus.x/274)-3,floori(focus.x/274)+4):
 		var x := i*274.0
