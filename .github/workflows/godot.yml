@@ -1,0 +1,51 @@
+name: Godot 4.7.2
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Установить редактор
+        run: bash tools/ci-godot.sh editor
+      - name: Импорт, GDScript и smoke test
+        run: bash tools/ci-godot.sh check
+  builds:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows, android]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Подготовить Android SDK
+        if: matrix.platform == 'android'
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Установить редактор и шаблоны
+        run: bash tools/ci-godot.sh templates
+      - name: Собрать тестовый артефакт
+        run: bash tools/ci-godot.sh "${{ matrix.platform }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: last-tarnished-${{ matrix.platform }}-debug
+          path: build/${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 7
