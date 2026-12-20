@@ -1,0 +1,71 @@
+name: One-time backlog setup
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+jobs:
+  configure:
+    if: github.repository == 'vladpatine/LAST-TARNISHED' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set labels, milestones and issues
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from urllib.parse import quote
+          repo='repos/'+os.environ['REPO']
+          def api(endpoint, method='GET', data=None, paginate=False):
+              cmd=['gh','api',repo+endpoint,'-X',method]
+              if data is not None: cmd+=['--input','-']
+              if paginate: cmd+=['--paginate','--slurp']
+              p=subprocess.run(cmd,input=json.dumps(data) if data is not None else None,text=True,check=True,capture_output=True)
+              result=json.loads(p.stdout) if p.stdout.strip() else None
+              return [obj for page in result for obj in page] if paginate else result
+          assert api('')['private']
+          with open('docs/GITHUB_BACKLOG.json') as f: spec=json.load(f)
+          existing={x['name'].casefold():x['name'] for x in api('/labels?per_page=100',paginate=True)}
+          for n,(c,d) in spec['labels'].items():
+              old=existing.get(n.casefold())
+              payload={'color':c,'description':d,'name' if old is None else 'new_name':n}
+              api('/labels' if old is None else '/labels/'+quote(old,safe=''),'POST' if old is None else 'PATCH',payload)
+          milestones={x['title']:x['number'] for x in api('/milestones?state=all&per_page=100',paginate=True)}
+          for title in spec['milestones']:
+              if title not in milestones: milestones[title]=api('/milestones','POST',{'title':title})['number']
+          existing={x['title']:x for x in api('/issues?state=all&per_page=100',paginate=True) if 'pull_request' not in x}
+          for i in spec['issues']:
+              title=i['title']
+              payload={**i,'milestone':milestones[i['milestone']]}
+              old=existing.get(title)
+              if old: payload['labels']=sorted(set(payload['labels']+[l['name'] for l in old['labels']]))
+              item=api('/issues' if old is None else '/issues/'+str(old['number']),'POST' if old is None else 'PATCH',payload)
+              assert item['milestone']['number']==payload['milestone']
+              assert set(i['labels']).issubset({x['name'] for x in item['labels']})
+              print(item['html_url'])
+          assert set(spec['labels']).issubset({x['name'] for x in api('/labels?per_page=100',paginate=True)})
+          assert set(spec['milestones']).issubset({x['title'] for x in api('/milestones?state=all&per_page=100',paginate=True)})
+          print('Verified all requested labels, milestones and nine issues')
+          PY
+      - name: Remove only the verified temporary staging draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO" --jq .private)" = true
+          [[ "$(gh release view android-preview-v0.31.0 -R "$REPO" --json isPrerelease --jq .isPrerelease)" == true ]]
+          CHECK=$(mktemp -d)
+          gh release download android-preview-v0.31.0 -R "$REPO" -p LAST_TARNISHED_0.31.0_Preview_arm64.apk -D "$CHECK"
+          printf '%s  %s\n' 8b611e0a6314b7e09dcfaa6a7550f7c9e4efe440b975d557f44362cde94fea7d "$CHECK/LAST_TARNISHED_0.31.0_Preview_arm64.apk" | sha256sum -c -
+          id=$(gh api "repos/$REPO/releases" --paginate --jq '.[] | select(.draft and .tag_name == "private-import-lt-20261220") | .id')
+          if [[ "$id" =~ ^[0-9]+$ ]]; then
+            gh api -X DELETE "repos/$REPO/releases/$id"
+          else
+            test -z "$id"
+          fi
