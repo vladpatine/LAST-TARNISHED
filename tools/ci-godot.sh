@@ -57,8 +57,8 @@ export/android/java_sdk_path = "$java"
 SETTINGS
     export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$temp/ci-debug.keystore"
     export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
-    export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
-    keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" -storepass android -keypass android \
+    export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$(openssl rand -hex 16)"
+    keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" -storepass:env GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD -keypass:env GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD \
       -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Temporary CI Debug' -noprompt
     cp export_presets.cfg "$temp/export-presets.original"
     trap 'cp "$temp/export-presets.original" "$root/export_presets.cfg"' EXIT
