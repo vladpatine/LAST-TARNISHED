@@ -30,10 +30,6 @@ marker() {
   done
   return 1
 }
-activate_marker() {
-  marker "$1" "$2"
-  adb shell input keyevent KEYCODE_ENTER
-}
 steady() {
   local id="$1" samples="$2" i
   for ((i=0; i<samples; i++)); do
@@ -62,7 +58,6 @@ start cold1
 id1=$(process)
 marker "$id1" NEW
 echo "PASS COLD_1"
-activate_marker "$id1" NEW
 marker "$id1" PLAYING
 file=$(adb shell run-as "$pkg" find files -type f -name last_tarnished_act1_playtest_031.json | tr -d '\r' | head -n 1)
 [[ "$file" =~ ^files/[A-Za-z0-9_./-]+$ ]]
@@ -82,7 +77,7 @@ adb shell am force-stop "$pkg"
 start cold2
 id2=$(process)
 test "$id1" != "$id2"
-activate_marker "$id2" CONTINUE
+marker "$id2" CONTINUE
 marker "$id2" RESUMED | grep -E 'LT_CI RESUMED (start|[^ ]+)'
 marker "$id2" PLAYING
 steady "$id2" 7

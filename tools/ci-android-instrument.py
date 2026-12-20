@@ -23,9 +23,11 @@ func _ci_report_button(button: Button, kind: String) -> void:
 			for sibling in button.get_parent().get_children():
 				if sibling is Button and sibling.text == "Продолжить от костра":
 					return
-		button.grab_focus()
-		if button.has_focus():
-			print("LT_CI ", kind)
+		# Drive the same signal as the menu, without relying on emulator touch coordinates.
+		print("LT_CI ", kind)
+		await get_tree().create_timer(1.0).timeout
+		if is_instance_valid(button) and button.is_visible_in_tree():
+			button.pressed.emit()
 """)
 p = "scripts/progression/act_director.gd"
 needle = "\tencounter = \"\"\n\nfunc _resume_act() -> void:"
