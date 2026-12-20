@@ -19,8 +19,13 @@ func _ci_report_button(button: Button, kind: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	if is_instance_valid(button) and button.is_visible_in_tree():
-		var center := button.get_screen_transform() * (button.size * 0.5)
-		print("LT_CI ", kind, " ", roundi(center.x), " ", roundi(center.y))
+		if kind == "NEW":
+			for sibling in button.get_parent().get_children():
+				if sibling is Button and sibling.text == "Продолжить от костра":
+					return
+		button.grab_focus()
+		if button.has_focus():
+			print("LT_CI ", kind)
 """)
 p = "scripts/progression/act_director.gd"
 needle = "\tencounter = \"\"\n\nfunc _resume_act() -> void:"

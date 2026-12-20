@@ -30,18 +30,15 @@ marker() {
   done
   return 1
 }
-tap_marker() {
-  local row x y
-  row=$(marker "$1" "$2")
-  read -r x y <<< "$(awk '{print $(NF-1),$NF}' <<< "$row")"
-  [[ "$x" =~ ^[0-9]+$ && "$y" =~ ^[0-9]+$ ]]
-  adb shell input tap "$x" "$y"
+activate_marker() {
+  marker "$1" "$2"
+  adb shell input keyevent KEYCODE_ENTER
 }
 steady() {
   local id="$1" samples="$2" i
   for ((i=0; i<samples; i++)); do
     test "$(process)" = "$id"
-    top_is_game
+    top_is_game || return 1
     sleep 3
   done
 }
@@ -51,6 +48,11 @@ diagnostics() {
   if [[ -n "$current" ]]; then log_for "$current" > "$logs/final-app.log" || true; fi
   adb shell dumpsys activity exit-info "$pkg" > "$logs/app-exit.txt" 2>/dev/null || true
   if [[ $rc -eq 0 ]] && grep -E 'APP CRASH|ANR' "$logs/app-exit.txt"; then rc=1; fi
+  if [[ $rc -ne 0 ]]; then
+    echo "Lifecycle failed (status $rc); app log tail:"
+    tail -n 40 "$logs/final-app.log" 2>/dev/null || true
+    tail -n 20 "$logs/app-exit.txt" || true
+  fi
   exit "$rc"
 }
 trap diagnostics EXIT
@@ -60,7 +62,7 @@ start cold1
 id1=$(process)
 marker "$id1" NEW
 echo "PASS COLD_1"
-tap_marker "$id1" NEW
+activate_marker "$id1" NEW
 marker "$id1" PLAYING
 file=$(adb shell run-as "$pkg" find files -type f -name last_tarnished_act1_playtest_031.json | tr -d '\r' | head -n 1)
 [[ "$file" =~ ^files/[A-Za-z0-9_./-]+$ ]]
@@ -80,7 +82,7 @@ adb shell am force-stop "$pkg"
 start cold2
 id2=$(process)
 test "$id1" != "$id2"
-tap_marker "$id2" CONTINUE
+activate_marker "$id2" CONTINUE
 marker "$id2" RESUMED | grep -E 'LT_CI RESUMED (start|[^ ]+)'
 marker "$id2" PLAYING
 steady "$id2" 7
