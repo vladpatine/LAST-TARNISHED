@@ -94,16 +94,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          emulator -accel-check
-          emulator -avd lt_ci -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader > "$RUNNER_TEMP/lt-emulator.log" 2>&1 &
-          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
-          timeout 180 adb wait-for-device
+          sdk="${ANDROID_HOME:?}"
+          emulator="$sdk/emulator/emulator"
+          log="$RUNNER_TEMP/lt-emulator.log"
+          "$emulator" -accel-check
+          "$sdk/platform-tools/adb" start-server
+          "$emulator" -avd lt_ci -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan > "$log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" >/dev/null 2>&1 || true' EXIT
+          export ANDROID_SERIAL=emulator-5554
+          for i in {1..120}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then cat "$log"; exit 1; fi
+            if [[ "$(adb get-state 2>/dev/null || true)" == device ]]; then break; fi
+            sleep 2
+          done
+          if [[ "$(adb get-state 2>/dev/null || true)" != device ]]; then adb devices -l; cat "$log"; exit 1; fi
           booted=0
           for i in {1..60}; do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then booted=1; break; fi
             sleep 3
           done
-          test "$booted" = 1
+          if [[ "$booted" != 1 ]]; then adb devices -l; cat "$log"; exit 1; fi
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           bash tools/ci-android-lifecycle.sh build/android/LAST_TARNISHED-ci-debug.apk "$RUNNER_TEMP/lt-android-qa"
