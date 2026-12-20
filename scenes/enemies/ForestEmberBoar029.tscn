@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemies/ForestBoar027.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/combat/forest_ember_boar029.gd" id="2"]
+
+[node name="EmberBoar" instance=ExtResource("1")]
+script = ExtResource("2")

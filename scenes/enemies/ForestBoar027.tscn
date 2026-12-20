@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/forest_boar027.gd" id="1"]
+
+[node name="ForestBoar" type="Node2D" groups=["attack_targets"]]
+z_index = 2
+script = ExtResource("1")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+region_enabled = true
+offset = Vector2(0,-49)
+
+[node name="Voice" type="AudioStreamPlayer2D" parent="."]
+attenuation = 1.55
+max_distance = 510.0
+
+[node name="Steps" type="AudioStreamPlayer2D" parent="."]
+attenuation = 1.75
+max_distance = 305.0
