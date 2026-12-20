@@ -28,6 +28,8 @@ var spell_fx: Node2D
 var spell_pointer := -1
 var spell_slot := 0
 var spell_start := Vector2.ZERO
+var step_drag := Vector2.ZERO
+const CANCEL_DISTANCE := 134.0
 var pending_aim := Vector2.ZERO
 var exit_point: Vector2
 var caches := {}
@@ -80,16 +82,26 @@ func _ready() -> void:
 	journey = ROUTE.new()
 	add_child(journey)
 	journey.bind(self)
+	var life := preload("res://scenes/run/living_world031.gd").new()
+	life.name = "LivingWorld"
+	life.run = self
+	world.add_child(life)
 	_place_architecture()
-	_show_menu("АКТ I  /  ЛЕС ПОД МОРОКОМ", "Лесная тропа", "На тропе безопасно. Дальше держись сухой дороги.\nМеч бьёт сам. Иди правее, когда будешь готов.")
+	_show_menu("АКТ I  /  ЛЕС ПОД МОРОКОМ", "Лесная тропа", "С тех пор как умолк колокол, мёртвые стерегут дорогу.\nВерни голос часовне. Иди на восток, меч ударит сам.")
 	_add_button("Войти в лес", _start_wave)
-	if LEDGER.new().load_slot():
-		_add_button("Продолжить от костра", _resume_act)
+	var previous := LEDGER.new()
+	if previous.load_slot():
+		_add_button("Акт I завершён · Вернуться к кургану" if previous.checkpoint == "exit" else "Продолжить от костра", _resume_act)
 	_add_button("Играть без указателей", _no_guide)
 	var ui := preload("res://scripts/ui/act_polish_ui.gd").new()
 	ui.name = "ActPolishUI"
 	add_child(ui)
 	ui.bind(self)
+	if preload("res://scripts/mobile0311.gd").enabled():
+		var monitor := preload("res://scripts/mobile0311.gd").new()
+		monitor.name = "MobileReport"
+		add_child(monitor)
+		monitor.bind(self,ui)
 	loot.item_picked.connect(func(_id: String, _item: String) -> void: ui.notify_loot())
 
 func _place_architecture() -> void:
@@ -209,6 +221,8 @@ func _process(delta: float) -> void:
 	action_panel.show()
 	objective.show()
 	stock.show()
+	if spell_slot == 2:
+		_preview_step()
 	act.tick(delta)
 	bell_cooldown = maxf(0, bell_cooldown - delta)
 	dash_cd = maxf(0, dash_cd - delta)
@@ -256,8 +270,8 @@ func _on_wave_cleared() -> void:
 				state = State.UPGRADE
 				_show_menu("ВОЛНА %d ОТБИТА" % act.wave, "Выбери усиление", "Теперь можно идти дальше по тропе.")
 				_add_button("Сильный удар  ·  +1 к урону", _choose_upgrade.bind("damage"))
-				_add_button("Широкий замах  ·  дальность +10, пауза −15%", _choose_upgrade.bind("range"))
-				_add_button("Передышка  ·  +40 здоровья, урон +1", _choose_upgrade.bind("recovery"))
+				_add_button("Широкий замах  ·  дальность +%d, пауза −15%%" % int(minf(10,attack.EDGE_REACH_CAP-attack.reach_now())), _choose_upgrade.bind("range"))
+				_add_button("Передышка  ·  +40 здоровья, пауза −15%", _choose_upgrade.bind("recovery"))
 		"chapel","watch":
 			if journey.advance_capture(completed):
 				return
@@ -304,6 +318,7 @@ func _capture(id: String) -> void:
 	else:
 		watch_mark.default_color = GOLD
 		watch_mark.show()
+		$ActPolishUI.teach(&"dash","Удерживай шаг и тяни для прицела. Дальше кнопок — отмена." if OS.has_feature("mobile") else "E · Шаг по ходу движения. Удерживай значок для прицела.",5.5)
 		cue.play()
 	act.rest(id)
 	player.heal(player.MAX_HEALTH)
@@ -331,7 +346,9 @@ func _interact() -> void:
 		return
 	var camp := _near_camp()
 	var at: Vector2 = player.global_position
-	if journey.can_enter_graves() and not boss_won and at.distance_to(_gate()) <= 88.0 and outpost_return == "":
+	if boss_won and at.distance_to(exit_point) <= 105.0:
+		_finish_act()
+	elif journey.can_enter_graves() and not boss_won and at.distance_to(_gate()) <= 88.0 and outpost_return == "":
 		_start_boss()
 	elif act.chapel and not act.watch and outpost_return == "" and at.distance_to(act_map.position_for(&"watch")) <= 105.0:
 		journey.begin_capture("watch")
@@ -368,6 +385,10 @@ func _start_boss() -> void:
 	boss_node.combat_cue.connect($DungeonAudio.play_cue)
 	boss_node.summon_requested.connect(_summon_from_boss)
 	waves.add_child(boss_node)
+	boss_node.modulate.a = 0.12
+	var reveal := boss_node.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	reveal.tween_property(boss_node,"modulate:a",1.0,0.81)
+	boss_node._scatter(boss_node.global_position,Vector2.UP,24,Color("#bea378"))
 	if player.global_position.distance_to(center) > 223.0:
 		player.global_position = center+(player.global_position-center).limit_length(223.0)
 	cue.play()
@@ -386,6 +407,9 @@ func _summon_from_boss(points: Array[Vector2]) -> void:
 		rise.tween_property(foe,"modulate:a",1.0,.33)
 		rise.chain().tween_callback(func() -> void:
 			if is_instance_valid(foe) and not foe.is_queued_for_deletion():
+				if boss_won:
+					foe.queue_free()
+					return
 				foe.add_to_group("attack_targets")
 				foe.set_physics_process(true)
 		)
@@ -498,6 +522,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseMotion and event.device != -1:
+		if spell_pointer == -2: step_drag = event.position-spell_start
 		spell_dial.hover = spell_dial.slot_at(event.position)
 		spell_dial.queue_redraw()
 		if spell_pointer == -2: get_viewport().set_input_as_handled()
@@ -505,6 +530,7 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag) or event.device == -1:
 		return
 	if event is InputEventScreenDrag:
+		if spell_pointer == event.index: step_drag = event.position-spell_start
 		if touch_buttons.has(event.index) or spell_pointer == event.index:
 			get_viewport().set_input_as_handled()
 		return
@@ -545,11 +571,19 @@ func _spell_release(pointer: int, position_: Vector2, canceled: bool) -> bool:
 	_cancel_spell_pointer()
 	if not canceled:
 		if slot == 1 and at == 1: _cast_bell()
-		if slot == 2 and (at == 2 or drag.length_squared() >= 24.0*24.0):
+		if slot == 2 and drag.length() < CANCEL_DISTANCE and at != 1 and (at == 2 or drag.length_squared() >= 24.0*24.0):
 			_cast_dash(drag.normalized() if drag.length_squared() >= 19.0*19.0 else Vector2.ZERO)
 	return true
 
+func _preview_step() -> void:
+	if dash_cd > 0.0 or step_drag.length() >= CANCEL_DISTANCE or spell_dial.slot_at(spell_start+step_drag) == 1:
+		spell_fx.clear_step()
+		return
+	spell_fx.aim_step(player,step_drag.normalized() if step_drag.length() >= 19.0 else player.dash_heading)
+
 func _cancel_spell_pointer() -> void:
+	step_drag = Vector2.ZERO
+	if spell_slot == 2 and is_instance_valid(spell_fx): spell_fx.clear_step()
 	spell_pointer = -1
 	spell_slot = 0
 	if is_instance_valid(spell_dial) and spell_dial.held != 0:

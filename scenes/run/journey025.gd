@@ -50,6 +50,14 @@ static func site(id: StringName) -> Vector2:
 static func chapel_entry() -> Vector2:
 	return site(&"chapel")+Vector2(-10,107)
 
+static func barrow_approaches() -> Array[PackedVector2Array]:
+	var fork := Vector2(8840.0,trail(8840.0))
+	var gate := Vector2(GATE_X,trail(GATE_X))
+	return [
+		PackedVector2Array([fork,Vector2(8920,-184),Vector2(9005,-207),Vector2(9014,-150),Vector2(9086,-138),Vector2(9130,-91),Vector2(9170,-64),Vector2(9228,-64),gate]),
+		PackedVector2Array([fork,Vector2(8920,-64),Vector2(9005,94),Vector2(9092,88),Vector2(9148,20),Vector2(9175,-34),Vector2(9235,-40),gate])
+	]
+
 static func side_paths() -> Array[PackedVector2Array]:
 	var roads: Array[PackedVector2Array] = [
 		PackedVector2Array([Vector2(1485,-202),Vector2(1515,54),Vector2(1660,234),site(&"den")]),
@@ -61,6 +69,7 @@ static func side_paths() -> Array[PackedVector2Array]:
 		PackedVector2Array([Vector2(5990,trail(5990)),Vector2(5926,218),Vector2(5935,326),Vector2(6030,365)]),
 		PackedVector2Array([Vector2(5880,trail(5880)),Vector2(5895,-42),Vector2(5960,-229),site(&"chain"),Vector2(6240,-130),Vector2(6265,95),site(&"pyre"),Vector2(6250,181),Vector2(6130,trail(6130))]),
 		PackedVector2Array([Vector2(6870,trail(6870)),Vector2(7105,80),Vector2(7350,230),Vector2(7565,268),Vector2(7800,226),Vector2(8070,284)])]
+	roads.append_array(barrow_approaches())
 	return roads
 
 static func routes() -> Array[PackedVector2Array]:

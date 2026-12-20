@@ -14,6 +14,8 @@ var settings: ColorRect
 var settings_button: Button
 var fullscreen: CheckButton
 var reduce_flashes: CheckButton
+var low_power: CheckButton
+var settings_stack: VBoxContainer
 var audio_column: VBoxContainer
 var saved_window := Vector2i(960, 540)
 var previous_world_mode := Node.PROCESS_MODE_INHERIT
@@ -174,7 +176,7 @@ func teach(id: StringName, caption: String, duration: float = 4.5) -> void:
 
 
 func notify_loot() -> void:
-	teach(&"bag", "I · сравнить в сумке   /   удерживай Alt · названия добычи")
+	teach(&"bag", "Открой сумку справа и коснись вещи, чтобы надеть." if OS.has_feature("mobile") else "I · сравнить в сумке   /   удерживай Alt · названия добычи")
 
 
 func notify_skill(caption: String = "") -> void:
@@ -254,7 +256,7 @@ func _refresh_end_cards() -> void:
 			camps.append("Затопленная часовня")
 		if run.act.watch:
 			camps.append("Старая сторожка")
-		details.text = "Удержано: %s.\nЗолото: %d.\nТрофеи: %s." % [
+		details.text = "Впервые за долгие годы колокол зовёт живых.\nУдержано: %s.\nЗолото: %d.\nТрофеи: %s." % [
 			", ".join(camps) if not camps.is_empty() else "нет",
 			run.act.gold,
 			trophies if not trophies.is_empty() else "нет"
@@ -297,11 +299,15 @@ func _build_settings() -> void:
 	center.add_child(panel)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 9)
+	settings_stack = stack
 	panel.add_child(stack)
 	stack.add_child(SKIN.label_style(_text_label("Настройки"), 30, SKIN.GOLD, true))
 	stack.add_child(SKIN.rule())
 	fullscreen = _option("Полный экран  [F11]", _set_fullscreen)
+	fullscreen.visible = not OS.has_feature("mobile")
 	stack.add_child(fullscreen)
+	low_power = _option("Экономия энергии · 30 FPS", _limit_frames)
+	stack.add_child(low_power)
 	reduce_flashes = _option("Уменьшить вспышки и тряску", _set_reduced_fx)
 	stack.add_child(reduce_flashes)
 	audio_column = VBoxContainer.new()
@@ -310,7 +316,7 @@ func _build_settings() -> void:
 	if audio.has_method("make_settings"):
 		audio_column.add_child(audio.make_settings())
 	var close := Button.new()
-	close.text = "Вернуться  [Esc]"
+	close.text = "Вернуться" if OS.has_feature("mobile") else "Вернуться  [Esc]"
 	close.custom_minimum_size.y = 42
 	SKIN.button_style(close, true)
 	close.pressed.connect(_close_settings)
@@ -342,10 +348,12 @@ func _open_settings() -> void:
 	run.inventory.set_available(false)
 	run.world.process_mode = Node.PROCESS_MODE_DISABLED
 	run.set_process(false)
+	run.touch_buttons.clear()
+	run.pending_skill = 0
 	run._cancel_spell_pointer()
 	run.spell_dial.hide()
 	settings.show()
-	fullscreen.grab_focus()
+	low_power.grab_focus()
 
 
 func _close_settings() -> void:
@@ -393,10 +401,21 @@ func _set_reduced_fx(enabled: bool) -> void:
 	_save_display()
 
 
+func _limit_frames(enabled: bool) -> void:
+	Engine.max_fps = 30 if enabled else (60 if OS.has_feature("mobile") else 0)
+	_save_display()
+
 func _load_display() -> void:
+	var mobile := preload("res://scripts/mobile0311.gd").enabled()
+	if mobile:
+		low_power.set_pressed_no_signal(true)
+		Engine.max_fps = 30
 	var config := ConfigFile.new()
 	if config.load(VIDEO_FILE) != OK:
 		return
+	low_power.set_pressed_no_signal(bool(config.get_value("video","low_power_0311",mobile)))
+	if low_power.button_pressed: Engine.max_fps = 30
+	elif mobile: Engine.max_fps = 60
 	reduce_flashes.set_pressed_no_signal(bool(config.get_value("video", "reduce_fx", false)))
 	run.player.set_meta("reduce_flashes", reduce_flashes.button_pressed)
 	run.set_meta("reduce_flashes", reduce_flashes.button_pressed)
@@ -411,4 +430,5 @@ func _save_display() -> void:
 	var config := ConfigFile.new()
 	config.set_value("video", "fullscreen", fullscreen.button_pressed)
 	config.set_value("video", "reduce_fx", reduce_flashes.button_pressed)
+	config.set_value("video","low_power_0311",low_power.button_pressed)
 	config.save(VIDEO_FILE)

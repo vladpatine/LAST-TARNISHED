@@ -112,6 +112,7 @@ func _draw() -> void:
 					var worn := Color(.71,.74,.67,.87)
 					_stamp(PILLAR,grave,rng.randf_range(28,53),worn,side<0.0)
 					_stamp(BONES,grave+Vector2(-20,7),rng.randf_range(21,37),Color(.66,.64,.51,.83))
+	_barrow_approaches(from_x,to_x)
 	_burial_court(from_x,to_x)
 	for x: float in [820.0,1975.0,2690.0,3070.0,4220.0,5290.0,5950.0,6480.0,J.site(&"approach").x-110.0]:
 		if x < from_x-150 or x > to_x+150: continue
@@ -151,6 +152,31 @@ func _stone(at: Vector2,w: float,h: float,c: Color) -> void:
 	draw_circle(Vector2.ZERO,dim*.43,Color(.025,.034,.03,.34))
 	draw_set_transform(Vector2.ZERO)
 	_stamp(art,at,dim,tint,choose==2)
+
+func _barrow_approaches(from_x: float, to_x: float) -> void:
+	if to_x < 8700.0 or from_x > 9430.0:
+		return
+	var paths := J.barrow_approaches()
+	for side in range(paths.size()):
+		var path: PackedVector2Array = paths[side]
+		var ink := Color("#a48163") if side == 0 else Color("#80928b")
+		for i in range(1,path.size()-1):
+			var here := path[i]
+			var h := path[i+1] - path[i-1]
+			var n := h.normalized().orthogonal()
+			var edge := here + n * (-39.0 if side == 0 else 40.0)
+			if edge.x < from_x-170 or edge.x > to_x+170:
+				continue
+			for stone in range(4):
+				var chip := edge + h.normalized()*(float(stone)*12.0-16.0)+n*float(stone%2)*8.0
+				_stamp(SHALE,chip,19.0+float(stone%3)*5.0,ink.darkened(.13),stone%2==0)
+			if side == 0:
+				_stamp(ARCH if i%2==0 else PILLAR,edge,69.0 if i%2==0 else 48.0,ink,i%2==0)
+				_stamp(LONG_ROCK,edge+Vector2(-19,9),44.0,ink.darkened(.16))
+			else:
+				_stamp(PILLAR,edge-Vector2(12,0),54.0,ink,i%2==1)
+				_stamp(BONES,edge+Vector2(13,2),32.0,ink.darkened(.04))
+				_stamp(SHORE_ROCK,edge+Vector2(23,6),37.0,ink.darkened(.13),i%2==1)
 
 func _burial_court(from_x: float, to_x: float) -> void:
 	var at: Vector2 = J.site(&"boss")
@@ -192,7 +218,12 @@ func _burial_court(from_x: float, to_x: float) -> void:
 	for i in range(5):
 		var p := at+Vector2(float(i)*85.0-184.0,-162.0+float(i%2)*23.0)
 		_stamp(RUIN_WALL if i%2==0 else WALL,p,119.0,Color(.69,.71,.60,.94),i%2==0)
-	_stamp(CRYPT,at+Vector2(-19,-158),237.0,Color(.78,.78,.70,.96))
+	# The distant silhouette reads as an ancient destination rather than a door on the trail.
+	_stamp(WALL,at+Vector2(-112,-171),147.0,Color(.48,.52,.49,.95),true)
+	_stamp(WALL,at+Vector2(102,-173),155.0,Color(.48,.51,.48,.94))
+	_stamp(CRYPT,at+Vector2(-19,-158),261.0,Color(.79,.77,.68,.98))
+	_stamp(PILLAR,at+Vector2(-142,-147),67.0,Color(.60,.59,.52),true)
+	_stamp(PILLAR,at+Vector2(120,-146),65.0,Color(.60,.59,.52))
 	_stamp(WALL,at+Vector2(-175,106),99.0,Color(.73,.73,.60),true)
 	_stamp(WALL,at+Vector2(170,112),94.0,Color(.73,.73,.60))
 	_stamp(PILLAR,at+Vector2(-206,-66),63.0,Color(.77,.75,.61))

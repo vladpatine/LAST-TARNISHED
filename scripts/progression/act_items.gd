@@ -28,7 +28,7 @@ const EPITHETS := ["", " чащи", " могил", " безмолвия", " по
 const VALUABLES := ["wax_seal", "silver_relic"]
 const SHOP := {"heavy_iron": 15, "bell_metal": 24}
 const TIERS := ["Обычный", "Необычный", "Редкий", "Эпический", "Легендарный"]
-const RELICS := {"bell_metal":"Звон [Q]: следующий неблокированный удар за 4 с нанесёт +2 урона.", "grave_trophy":"Пепельный шаг [E]: следующий неблокированный удар за 4 с нанесёт +2 урона."}
+const RELICS := {"bell_metal":"Звон [Q]: следующий неблокированный удар за 4 с нанесёт +2 урона.", "grave_trophy":"Рассекающий шаг [E]: следующий неблокированный удар за 4 с нанесёт +2 урона."}
 const MARKS := ["▰", "◆", "◆", "✦", "✹"]
 const COLORS := [Color("#c9c6bc"), Color("#a9c88d"), Color("#97bbdf"), Color("#c7a4e2"), Color("#efbd75")]
 const CHAOS := "chaos_point"
@@ -90,13 +90,15 @@ static func info(id: String, equipped: String, attack: Node2D) -> String:
 		return ""
 	var header := "%s %s  ·  %s" % [MARKS[item.rarity], item.label, TIERS[item.rarity]]
 	var effect := "\n" + str(RELICS[id]) if RELICS.has(id) else ""
+	if OS.has_feature("mobile"):
+		effect = effect.replace(" [Q]","").replace(" [E]","")
 	var style := archetype(id)
 	if not style.is_empty():
 		effect += "\n" + style
 	if item.slot == "armor":
 		return header + "\nБроня: −%d урона за попадание. Нажми, чтобы надеть." % item.guard
 	if item.slot == "cloak":
-		return header + "\nПлащ: +%d к дальности Пепельного шага [E]. Нажми, чтобы надеть." % item.stride
+		return header + "\nПлащ: +%d к дальности Рассекающего шага. Нажми, чтобы надеть." % item.stride
 	if not item.weapon:
 		return header + ("\nОтдельная редкая находка. Не занимает ячейку." if id == CHAOS else "\nЦенность для торговца: %d золота" % item.value)
 	if not is_instance_valid(attack):
@@ -105,11 +107,11 @@ static func info(id: String, equipped: String, attack: Node2D) -> String:
 	var current_reach: float = float(current.get("reach", 0))
 	var current_tempo: float = float(current.get("tempo", 1.0))
 	var hit: int = attack.damage + int(item.damage) - current_damage
-	var distance: int = roundi(attack.attack_range + float(item.reach) - current_reach)
+	var distance: int = roundi(minf(attack.EDGE_REACH_CAP,attack.attack_range + float(item.reach) - current_reach))
 	var rate: float = attack.attack_interval * float(item.tempo) / current_tempo
 	if id == equipped or current.is_empty():
 		return header + "\nУрон %d  ·  Дальность %d  ·  Пауза %.2f с" % [hit, distance, rate] + effect
-	return header + "\nУрон %d (%+d)  ·  Дальность %d (%+d)\nПауза %.2f с (%+.2f); меньше — быстрее" % [hit, hit - int(attack.damage), distance, distance - roundi(attack.attack_range), rate, rate - float(attack.attack_interval)] + effect
+	return header + "\nУрон %d (%+d)  ·  Дальность %d (%+d)\nПауза %.2f с (%+.2f); меньше — быстрее" % [hit, hit - int(attack.damage), distance, distance - roundi(attack.reach_now()), rate, rate - float(attack.attack_interval)] + effect
 
 static func category(id: String) -> String:
 	match id:

@@ -31,6 +31,7 @@ var gave_save_path := ""
 var chapel_exit_i := 0
 var chapel_entry_i := 0
 var watch_entry_i := 0
+var crypt_entry_i := 0
 var watch_exit_i := 0
 var risk_bridge_i := 0
 var path_points := PackedVector2Array()
@@ -62,7 +63,7 @@ func _go() -> void:
 		prev_us = now
 		if ticks > 90 and run.state == run.State.COMBAT:
 			frame_us.append(ms)
-			if run.encounter == "forest" and run.act.wave == 2:
+			if run.encounter in ["chapel","watch"] and run.journey.capture_phase == 2:
 				fight_us.append(ms)
 			if run.encounter == "boss" and is_instance_valid(run.boss_node) and run.boss_node.health <= run.boss_node.max_health * 0.55:
 				phase_us.append(ms)
@@ -72,7 +73,7 @@ func _go() -> void:
 			print("RESULT version=",ProjectSettings.get_setting("application/config/version")," watch_requested=",take_watch," watch_actual=",run.act.watch," won=",won," ticks=",ticks," wall_sec=",float(now-start)/1000000.0," hit_events=",hits," casts_Q_E=",casts," acquired=",str(run.act.get("drops_taken"))," health=",run.player.health," max_health=",run.player.MAX_HEALTH," state=",last)
 			if is_render:
 				_timing("all",frame_us)
-				_timing("wave3",fight_us)
+				_timing("capture_final",fight_us)
 				_timing("boss_phase2",phase_us)
 			var saved = run.LEDGER.new()
 			saved.path = gave_save_path
@@ -245,8 +246,12 @@ func _go() -> void:
 			if chapel_exit_i == departure.size()-1 and at.distance_to(goal) < 30:
 				reached_route = true
 		elif take_watch and not run.act.claimed.has("crypt"):
-			goal = run.caches.crypt
-			if at.distance_to(goal)<70:
+			# Approach the south stair along the open western edge of the crypt.
+			var approach: Array[Vector2] = [Vector2(3370,215),Vector2(3380,365),Vector2(3485,351)]
+			if crypt_entry_i < 2 and at.distance_to(approach[crypt_entry_i]) < 28:
+				crypt_entry_i += 1
+			goal = approach[crypt_entry_i]
+			if at.distance_to(run.caches.crypt)<70:
 				_key(KEY_F)
 		elif take_watch and not run.act.drops_taken.has("crypt"):
 			goal = run.loot.at.crypt

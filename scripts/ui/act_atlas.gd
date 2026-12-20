@@ -54,7 +54,7 @@ func bind(director: Node2D) -> void:
 	notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(notes)
 	close = Button.new()
-	close.text = "Закрыть карту [M / Esc]"
+	close.text = "Закрыть карту" if OS.has_feature("mobile") else "Закрыть карту [M / Esc]"
 	close.custom_minimum_size.y = 39
 	SKIN.button_style(close, true)
 	close.pressed.connect(_toggle)

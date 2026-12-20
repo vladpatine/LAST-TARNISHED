@@ -11,6 +11,8 @@ const TRAIL_ALPHA: = [0.0, 0.89, 1.0, 0.89, 0.0]
 
 @export var player: Node2D
 
+const MOBILE := preload("res://scripts/mobile0311.gd")
+var wind := ShaderMaterial.new()
 var center_chunk: Vector2i
 var chunk_radius: = Vector2i.ONE
 var active_chunks: Dictionary = {}
@@ -25,6 +27,7 @@ var terrain_accents: Array[Vector4] = []
 
 
 func _ready() -> void :
+	if not MOBILE.enabled(): wind.shader = preload("res://shaders/wind031.gdshader")
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for i in range(16):
@@ -70,6 +73,9 @@ func _refresh_chunks() -> void :
 	visible_terrain = Rect2(tile_min, tile_max - tile_min)
 	_bake_terrain_accents(first, last)
 	var new_span: = Vector2i(int(coverage_min.x) - 48, int(coverage_max.x) + 48)
+	if MOBILE.enabled() and act_corridor:
+		# Reuse one immutable road mesh while streaming trees.
+		new_span = Vector2i(-1152,11520)
 	if new_span != road_span:
 		road_span = new_span
 		road_mesh = _make_road(new_span)
@@ -185,14 +191,44 @@ func _build_props(body: Node2D, chunk: Vector2i) -> void :
 
 
 func _place_prop(parent: Node2D, point: Vector2, art: int, size: float, heading: float, tone: float) -> void :
+	if MOBILE.enabled() and parent is StaticBody2D:
+		# One canvas item per chunk, with the existing collision shapes.
+		if not parent.has_meta(&"stamps"):
+			parent.set_meta(&"stamps",[])
+			parent.draw.connect(_paint_chunk.bind(parent))
+		parent.get_meta(&"stamps").append([point,art,size,heading,tone])
+		return
 	var sprite: = Sprite2D.new()
 	sprite.texture = prop_textures[art]
+	if art<7:
+		sprite.material = wind
+		var shade := Sprite2D.new()
+		shade.texture = sprite.texture
+		shade.position = point+Vector2(size*.21,size*.19)
+		shade.scale = Vector2(size*1.32,size*.82)/ATLAS_CELL
+		shade.rotation = heading
+		shade.modulate = Color("#09070b83")
+		parent.add_child(shade)
 	sprite.position = point
 	sprite.scale = Vector2.ONE * (size / ATLAS_CELL)
 	sprite.rotation = heading
 	sprite.modulate = Color(tone, tone, tone, 1)
 	parent.add_child(sprite)
 
+
+func _paint_chunk(body: StaticBody2D) -> void:
+	for item in body.get_meta(&"stamps",[]):
+		var at: Vector2 = item[0]
+		var art: int = item[1]
+		var width: float = item[2]
+		var tone: float = item[4]
+		var dim := Vector2.ONE * width
+		if art < 7:
+			body.draw_set_transform(at+dim*0.18,item[3],Vector2(1.22,0.84))
+			body.draw_texture_rect(prop_textures[art],Rect2(-dim*0.5,dim),false,Color("#09070b73"))
+		body.draw_set_transform(at,item[3])
+		body.draw_texture_rect(prop_textures[art],Rect2(-dim*0.5,dim),false,Color(tone,tone,tone))
+	body.draw_set_transform(Vector2.ZERO)
 
 func configure_act_paths(paths: Array[PackedVector2Array]) -> void:
 	act_paths = paths

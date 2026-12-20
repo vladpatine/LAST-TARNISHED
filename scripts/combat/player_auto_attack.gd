@@ -7,6 +7,8 @@ signal edge_connected(point: Vector2, heading: Vector2, blocked: bool, weight: f
 signal cancelled
 
 const TIMINGS := [0.12, 0.10, 0.16, 0.22]
+const MACE_TIMINGS := [0.18, 0.16, 0.21, 0.28]
+var mace := false
 const HALF_ARCS := [0.84, 0.75, 0.63, 0.51]
 const EDGE_REACH_CAP := 86.0
 
@@ -48,7 +50,7 @@ func _physics_process(delta: float) -> void:
 		if distance > allowed * allowed:
 			continue
 		# Steady aim between swings: retain a sound target until a new threat is substantially closer.
-		var score := distance * (0.70 if enemy == current else 1.0)
+		var score := distance * (0.64 if enemy == current else 1.0)
 		if (score < nearest or (score == nearest and locked == null)) and not _obstructed(enemy.global_position):
 			nearest = score
 			locked = enemy
@@ -59,7 +61,7 @@ func _physics_process(delta: float) -> void:
 			aim = get_parent().dash_heading
 		active_style = swing_style
 		swing_style = (swing_style + 1) % 4
-		windup = TIMINGS[active_style]
+		windup = MACE_TIMINGS[active_style] if mace else TIMINGS[active_style]
 		cooldown = maxf(attack_interval, windup + 0.15)
 		styled_swing.emit(aim, active_style, allowed)
 
@@ -84,6 +86,8 @@ func _resolve() -> void:
 	var heading := relative.normalized() if relative.length_squared() > 0.01 else aim
 	var subject := get_parent()
 	var weight: float = [0.45,0.57,0.65,0.94][active_style]
+	if mace:
+		weight = minf(1.0, weight + 0.24)
 	if subject.has_method("step_into_strike") and relative.length() > 35.0:
 		subject.call("step_into_strike",heading,minf(relative.length()-32.0,11.5))
 	var blocked := enemy.has_method("blocks_basic_strike") and bool(enemy.call("blocks_basic_strike", global_position, active_style))
@@ -98,13 +102,13 @@ func _resolve() -> void:
 			enemy.set_hit_direction(heading)
 		if enemy.has_method("react_blade_029"):
 			enemy.call("react_blade_029",heading,weight)
-		if enemy is CharacterBody2D:
+		if enemy is CharacterBody2D and not enemy.has_method("react_blade_029"):
 			var mass := 0.27 if target_kind in ["armored_knight","grave_champion","boar_ember"] else (0.56 if target_kind.begins_with("boar") else 1.0)
 			enemy.move_and_collide(heading * mass * (3.5+weight*5.5))
 		var gear: Node = get_meta("act_loot") if has_meta("act_loot") else null
 		var bonus := int(gear.call("consume_relic_bonus")) if is_instance_valid(gear) and gear.has_method("consume_relic_bonus") else 0
 		if enemy.has_meta(&"act_bell_fracture"):
-			if Time.get_ticks_msec() < int(enemy.get_meta(&"act_bell_fracture")):
+			if float(enemy.get_meta(&"act_bell_fracture")) > 0.0:
 				bonus += 1
 			enemy.remove_meta(&"act_bell_fracture")
 		enemy.take_hit(damage + bonus)
@@ -136,7 +140,7 @@ func _cleave(primary: Node2D, heading: Vector2, reach: float) -> void:
 		foe.take_hit(maxi(1,floori(float(damage)*0.45)))
 
 func _is_target(enemy: Node2D) -> bool:
-	return is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and enemy.is_in_group("attack_targets")
+	return is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and enemy.is_in_group("attack_targets") and (not "health" in enemy or enemy.health > 0)
 
 func _obstructed(point: Vector2) -> bool:
 	if point.distance_squared_to(global_position) < 1.0:

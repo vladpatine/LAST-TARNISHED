@@ -121,6 +121,17 @@ func _test() -> void:
 	run.bell_cooldown = 0.0
 	_key(KEY_Q)
 	_see(run.bell_cooldown>7.9,"PC Q still casts")
+	_touch(3,e,true)
+	await _frames(3)
+	_see(run.spell_fx.preview.size()==2,"hold previews travel")
+	_touch(3,e+Vector2(-162,0),false)
+	_see(run.dash_cd==0.0 and run.spell_fx.preview.is_empty(),"long drag cancels step and clears preview")
+	_touch(3,e,true)
+	run.get_node("ActPolishUI")._open_settings()
+	_touch(3,e,false)
+	run.get_node("ActPolishUI")._close_settings()
+	_see(run.dash_cd==0.0 and run.spell_pointer==-1,"settings release cannot cast")
+	await _frames(3)
 	var before: Vector2 = run.player.global_position
 	var on_dash := Dummy.new()
 	on_dash.position = before+Vector2(-30,-10)

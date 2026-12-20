@@ -31,7 +31,7 @@ func approach(run: Node, pos: Vector2) -> void:
 func _check() -> void:
 	var run = build()
 	var apt = run.act_map
-	check(apt.loops.size() == 2 and apt.get_child_count() == 4,"loops and banks")
+	check(apt.loops.size() == 3 and run.find_child("Blackwater",true,false) != null,"loops and banks")
 	check(apt.known_sites.has(&"start") and not apt.known_sites.has(&"boss"),"fog initially limited")
 	approach(run, apt.position_for(&"start"))
 	check(run.encounter == "" and run.waves.remaining == 0,"safe start")
@@ -46,20 +46,20 @@ func _check() -> void:
 		if i < 2:
 			run._choose_upgrade("damage")
 			check(run.encounter == "","quiet gap")
-	var chapel: Vector2 = run.chapel.global_position
+	var chapel: Vector2 = run.J.chapel_entry()
 	approach(run, chapel)
-	check(run.encounter == "chapel" and run.waves.remaining == 3,"chapel defence")
-	approach(run, chapel + Vector2(390,0))
+	check(run.encounter == "chapel" and run.waves.remaining == 5,"chapel defence")
+	approach(run, chapel + Vector2(600,0))
 	check(run.encounter == "" and run.waves.remaining == 0 and not run.act.chapel,"retreat resets")
 	approach(run, chapel)
-	finish_wave(run)
+	for phase in 3: finish_wave(run)
 	approach(run, chapel + Vector2(105,0))
 	check(not run.act.chapel and run.outpost_return == "chapel","must return to claim")
 	run.player.health = 23
-	approach(run, chapel)
+	approach(run, run.chapel.capture_point())
 	check(run.act.chapel and run.player.health == 100 and run.act.territory == 1,"chapel capture and healing")
 	check(not run.act.rest("chapel") and apt.known_sites.has(&"chapel"),"camp cooldown and fog")
-	var earned: int = run.act.scrap * 3
+	var earned: int = run.act.gold + run.act.scrap * 3
 	run._sell_scrap()
 	check(run.act.gold == earned and run.act.scrap == 0,"sell just once")
 	run._sell_scrap()
@@ -71,9 +71,9 @@ func _check() -> void:
 	approach(run, watch)
 	check(run.encounter == "" and not run.act.watch,"optional watch")
 	run._interact()
-	check(run.encounter == "watch" and run.waves.remaining == 4,"two-sided watch encounter")
-	finish_wave(run)
-	approach(run, watch)
+	check(run.encounter == "watch" and run.waves.remaining == 6,"two-sided watch encounter")
+	for phase in 3: finish_wave(run)
+	approach(run, run.journey.pos("watch"))
 	check(run.act.watch and run.act.territory == 2,"second capture")
 	run._cast_dash()
 	check(run.dash_cd == 6.0 and run.player.invulnerability > 0.0,"dash")
@@ -87,6 +87,8 @@ func _check() -> void:
 		# Chapel route opened; ability can be withheld for this isolated balance regression.
 		run.act.chapel = true
 		run.act.watch = bool(loadout & 2)
+		run.act.claimed["ash"] = true
+		run.act.claimed["lighting"] = true
 		run.player.global_position = run._gate()
 		run._interact()
 		var boss = run.boss_node
@@ -97,7 +99,7 @@ func _check() -> void:
 		if bool(loadout & 2):
 			run._cast_dash()
 		# Dodge/reposition outside the telegraph, then use real auto-attack damage.
-		for i in range(90):
+		for i in range(180):
 			if run.boss_won:
 				break
 			run.player.global_position = boss.global_position + Vector2(60,0)
@@ -108,7 +110,8 @@ func _check() -> void:
 			run.attack._physics_process(2.0)
 		check(run.boss_won and run.gate_mark.visible,"boss beat loadout " + str(loadout))
 		run.player.global_position = run.exit_point
-		run._interact()
+		if loadout%2 == 0: run.journey.tick(1.0/60)
+		else: run._interact()
 		check(run.state == run.State.VICTORY,"finish screen " + str(loadout))
 		await close_run(run)
 	if failures == 0:

@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="LAST TARNISHED 0.30.2"
-config/version="0.30.2"
+config/name="LAST TARNISHED 0.31.4 QA"
+config/version="0.31.4"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="LAST TARNISHED/Release 0.26"
+config/custom_user_dir_name="LAST TARNISHED/Audio QA 0.31.3"
 run/main_scene="res://scenes/run/Run.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/art/interface/launcher.svg"
@@ -38,3 +38,4 @@ pointing/emulate_touch_from_mouse=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+

@@ -35,17 +35,17 @@ func _go() -> void:
 				keys[key] = true
 				count += 1
 	check(count == 100,"all approved items addressable")
-	var start_look: Texture2D = fig._weapon.texture
+	var start_look: int = fig._weapon_kind
 	var first: int = inv.put_catalogue("mace_2_3")
-	check(first >= 0 and fig._weapon.texture == start_look, "pickup doesn't equip")
+	check(first >= 0 and fig._weapon_kind == start_look, "pickup doesn't equip")
 	check(inv.equip_slot(first),"mace equips")
-	var mace: Texture2D = fig._weapon.texture
-	check(mace != start_look and mace == ART.texture("mace_2_3") and fig._weapon.visible,"mace changes actual hand sprite")
+	var mace: int = fig._weapon_kind
+	check(mace != start_look and mace == 1 and run.attack.mace and fig._weapon.visible,"mace changes actual hand sprite")
 	fig.update_motion(Vector2(2.1,0),0.016)
-	check(fig._weapon.visible and fig._weapon.texture == mace,"mace present in walk")
+	check(fig._weapon.visible and fig._weapon_kind == mace,"mace present in walk")
 	fig.show_strike(Vector2.RIGHT,3,66)
 	fig.update_motion(Vector2.ZERO,0.12)
-	check(fig._weapon.visible and fig._weapon.texture == mace,"mace present in attack; no embedded sword")
+	check(fig._weapon.visible and fig._weapon_kind == mace,"mace present in attack; no embedded sword")
 	var armor: int = inv.put_catalogue("armor_2_2")
 	var cloak: int = inv.put_catalogue("cloak_1_1")
 	check(inv.equip_slot(armor) and inv.equip_slot(cloak),"armor and cloak equip into independent slots")

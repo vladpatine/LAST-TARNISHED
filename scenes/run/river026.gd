@@ -82,21 +82,27 @@ func _ready() -> void:
 		east.append(Vector2(mid+w,y))
 		uvs.append(Vector2(0.0,float(i)/65.0))
 		east_uvs.append(Vector2(1.0,float(i)/65.0))
-	var poly := Polygon2D.new()
-	var full := west.duplicate()
-	var back := east.duplicate()
-	back.reverse()
-	east_uvs.reverse()
-	full.append_array(back)
-	uvs.append_array(east_uvs)
-	poly.polygon = full
-	poly.uv = uvs
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/river_current026.gdshader")
-	mat.set_shader_parameter('bridge_y', bridge.y)
-	mat.set_shader_parameter('current_texture', CURRENT_TEXTURE)
-	poly.material = mat
-	add_child(poly)
+	if preload("res://scripts/mobile0311.gd").enabled():
+		var current := Sprite2D.new()
+		current.name = "BakedCurrent"
+		current.texture = preload("res://assets/art/world026/river_mobile.png")
+		add_child(current)
+	else:
+		var poly := Polygon2D.new()
+		var full := west.duplicate()
+		var back := east.duplicate()
+		back.reverse()
+		east_uvs.reverse()
+		full.append_array(back)
+		uvs.append_array(east_uvs)
+		poly.polygon = full
+		poly.uv = uvs
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/river_current026.gdshader")
+		mat.set_shader_parameter('bridge_y', bridge.y)
+		mat.set_shader_parameter('current_texture', CURRENT_TEXTURE)
+		poly.material = mat
+		add_child(poly)
 	draw.connect(func() -> void:
 		for bank: PackedVector2Array in [west,east]:
 			draw_polyline(bank,Color(.08,.09,.077,.63),11.0,true)
@@ -126,6 +132,11 @@ func _ready() -> void:
 func _paint(art: Texture2D, at: Vector2, width: float, turn: float, mirrored: bool) -> Sprite2D:
 	var item := Sprite2D.new()
 	item.texture = art
+	if art == REEDS and not preload("res://scripts/mobile0311.gd").enabled():
+		var wind := ShaderMaterial.new()
+		wind.shader = preload("res://shaders/wind031.gdshader")
+		wind.set_shader_parameter("sway",3.2)
+		item.material = wind
 	item.position = at
 	item.scale = Vector2.ONE * (width/float(art.get_width()))
 	item.rotation = turn
